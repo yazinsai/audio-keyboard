@@ -129,9 +129,12 @@ class LlmClient(
         /** What a call ended by [LlmCancel.cancel] fails with. */
         const val CANCELLED = "Cancelled"
 
-        /** OpenAI-style structured output; llama-server compiles the schema to a grammar, so nothing else can be generated. */
+        /**
+         * OpenAI-style structured output; llama-server compiles the schema to a grammar, so nothing else can be generated. With
+         * thinking off, "plan" comes first so the model settles register and dialect before it writes "text"; only "text" is used.
+         */
         private const val RESPONSE_FORMAT = """{"type":"json_schema","json_schema":{"name":"field_text","strict":true,"schema":""" +
-            """{"type":"object","properties":{"text":{"type":"string"}},"required":["text"],"additionalProperties":false}}}"""
+            """{"type":"object","properties":{"plan":{"type":"string"},"text":{"type":"string"}},"required":["plan","text"],"additionalProperties":false}}}"""
 
         /** The request body after "model", "messages", "max_tokens" and "stream". */
         private const val PARAMS = "\"chat_template_kwargs\":{\"enable_thinking\":false},\"response_format\":$RESPONSE_FORMAT"

@@ -48,8 +48,8 @@ class LlmClientTest {
     /** A chat completion whose message content is [content] verbatim. */
     private fun raw(content: String) = """{"choices":[{"index":0,"message":{"role":"assistant","content":${Json.quote(content)}}}]}"""
 
-    /** What llama-server returns under the JSON schema: the content is {"text": …}. */
-    private fun answer(text: String) = raw("{\"text\": ${Json.quote(text)}}")
+    /** What llama-server returns under the JSON schema: the content is {"plan": …, "text": …}. */
+    private fun answer(text: String) = raw("{\"plan\": \"to Sam, casual English\", \"text\": ${Json.quote(text)}}")
 
     @Test fun sendsAJsonSchemaAndReturnsOnlyTheTextField() {
         handler = { reply(it, 200, answer("  Yes, I'll be there around 8.\n")) }
@@ -67,7 +67,7 @@ class LlmClientTest {
         val format = json["response_format"] as Map<*, *>
         assertEquals("json_schema", format["type"])
         val schema = (format["json_schema"] as Map<*, *>)["schema"] as Map<*, *>
-        assertEquals(listOf("text"), schema["required"])
+        assertEquals(listOf("plan", "text"), schema["required"]) // plan first: register is settled before the text
         assertEquals(mapOf("type" to "string"), (schema["properties"] as Map<*, *>)["text"])
     }
 
