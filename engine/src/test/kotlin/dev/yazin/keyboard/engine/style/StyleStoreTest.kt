@@ -50,6 +50,30 @@ class StyleStoreTest {
         assertEquals(10, picked.count { it.chat == "Sam" })
     }
 
+    @Test fun otherChatsFillOnlyInThisChatsLanguage() {
+        val tg = "org.telegram.messenger"
+        store.add("السلام عليكم أخي الكريم، هذا رابط الملف اللي جهزته", tg, "Omar")
+        store.add("https://example.com/book/", tg, "Omar") // a link is no language
+        store.add("Can you set this up on the server described below?", tg, "Bot")
+        store.add("جزاك الله خيراً وبارك فيك", tg, "Khalid")
+        store.add("see you at the gym", wa, "Sam")
+        store.add("تمام، نشوفك بكرة", wa, "Sara")
+        val picked = store.pick(tg, "Omar", "").map { it.text }
+        assertEquals(
+            listOf("https://example.com/book/", "السلام عليكم أخي الكريم، هذا رابط الملف اللي جهزته", "جزاك الله خيراً وبارك فيك", "تمام، نشوفك بكرة"),
+            picked,
+        )
+    }
+
+    @Test fun withoutThisChatsSamplesTheScreenSetsTheLanguage() {
+        store.add("see you at the gym", wa, "Sam")
+        store.add("تمام، نشوفك بكرة", wa, "Sara")
+        // English UI around an Arabic thread
+        val arabic = store.pick(wa, "Noura", "Noura\nمبروك يا نورة، الله يحفظها\nMessage\nAttach media").map { it.text }
+        assertEquals(listOf("تمام، نشوفك بكرة"), arabic)
+        assertEquals(listOf("see you at the gym"), store.pick(wa, "Tom", "Tom\nclimbing tomorrow?\nMessage").map { it.text })
+    }
+
     @Test fun withoutAChatTitlePickUsesTheApp() {
         store.add("in whatsapp", wa, "Sam")
         store.add("in slack", "com.slack", "general")

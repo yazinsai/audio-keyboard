@@ -51,11 +51,15 @@ class StyleStore(private val now: () -> Long = System::currentTimeMillis) {
 
     /**
      * Up to [n] samples for a prompt: this chat's first (at most two thirds of [n]), then this app's, then any. Each group
-     * is ranked by words shared with [context] (the screen), newest first on ties.
+     * is ranked by words shared with [context] (the screen), newest first on ties. Samples from elsewhere must be in a
+     * language this chat's samples use, or the screen's when it has none: English notes to a bot are no guide to an
+     * Arabic chat.
      */
     @Synchronized
     fun pick(app: String, chat: String, context: String, n: Int = PICK): List<Sample> {
         val wanted = words(context)
+        val here = if (chat.isEmpty()) emptyList() else samples.filter { it.app == app && it.chat == chat }
+        val langs = here.mapNotNullTo(HashSet()) { arabic(it.text) }.ifEmpty { setOf(ARABIC_WORD.findAll(context).count() >= 3) }
         val chosen = LinkedHashMap<String, Sample>()
         fun fill(pool: List<Sample>, limit: Int) {
             val ranked = pool.map { s -> s to words(s.text).count { it in wanted } }
@@ -65,9 +69,10 @@ class StyleStore(private val now: () -> Long = System::currentTimeMillis) {
                 chosen.putIfAbsent(s.text, s)
             }
         }
-        if (chat.isNotEmpty()) fill(samples.filter { it.app == app && it.chat == chat }, n * 2 / 3)
-        fill(samples.filter { it.app == app }, n)
-        fill(samples, n)
+        fill(here, n * 2 / 3)
+        val elsewhere = samples.filter { arabic(it.text) in langs }
+        fill(elsewhere.filter { it.app == app }, n)
+        fill(elsewhere, n)
         return chosen.values.toList()
     }
 
@@ -150,6 +155,13 @@ class StyleStore(private val now: () -> Long = System::currentTimeMillis) {
         trim()
     }
 
+    /** Whether [s] is mostly Arabic letters, links left out; null when it has no letters. */
+    private fun arabic(s: String): Boolean? {
+        val letters = LINK.replace(s, "").filter { it.isLetter() }
+        if (letters.isEmpty()) return null
+        return letters.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC } * 2 > letters.length
+    }
+
     private fun keepable(t: String) = t.isNotEmpty() && t.length <= MAX_CHARS && !DIGITS.containsMatchIn(t)
 
     private fun trim() {
@@ -171,6 +183,8 @@ class StyleStore(private val now: () -> Long = System::currentTimeMillis) {
         private val SPACE = Regex("\\s+")
         private val TITLE_SPACE = Regex("[\\s\u00A0\u202F]+")
         private val WORD = Regex("[\\p{L}\\p{M}']+")
+        private val LINK = Regex("\\S+://\\S+|www\\.\\S+")
+        private val ARABIC_WORD = Regex("\\p{IsArabic}{2,}")
 
         /** A chat title as Chat memory names it: without WhatsApp's invisible marks, whitespace collapsed. */
         fun title(raw: String): String = WhatsAppExport.INVISIBLE.replace(raw, "").replace(TITLE_SPACE, " ").trim()
