@@ -617,9 +617,7 @@ class KeyboardService : InputMethodService(), Editor.Host {
         val app = if (prefs.chatsRemember) chatApp() else null
         val rtl = lang == Lang.AR
         ClipFile.save(this) // drops clips past their hour from disk
-        EmojiStore.save(this)
-        StyleFile.save(this)
-        PicksFile.save(this)
+        EmojiStore.save(this) // style and picks are saved by ChatFiles.save below, off the main thread
         ChatFiles.later {
             val atStart = chatAtStart
             chatAtStart = null

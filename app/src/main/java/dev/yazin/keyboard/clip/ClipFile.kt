@@ -2,6 +2,7 @@ package dev.yazin.keyboard.clip
 
 import android.content.Context
 import android.util.AtomicFile
+import dev.yazin.keyboard.chat.ChatFiles
 import dev.yazin.keyboard.engine.clip.ClipStore
 import java.io.File
 import java.io.IOException
@@ -17,18 +18,19 @@ object ClipFile {
         store = s
     }
 
+    /** Takes the text on the caller's thread (the store isn't thread-safe) and writes it on the Chat thread, off the main one. */
     @Synchronized
     fun save(context: Context) {
-        val s = store?.takeIf { it.dirty } ?: return
+        val text = store?.takeIf { it.dirty }?.let { s -> buildString { s.write(this) } } ?: return
         val f = AtomicFile(file(context))
-        val out = f.startWrite()
-        try {
-            val w = out.writer()
-            s.write(w)
-            w.flush()
-            f.finishWrite(out)
-        } catch (_: IOException) {
-            f.failWrite(out)
+        ChatFiles.later {
+            val out = f.startWrite()
+            try {
+                out.writer().apply { write(text); flush() }
+                f.finishWrite(out)
+            } catch (_: IOException) {
+                f.failWrite(out)
+            }
         }
     }
 
