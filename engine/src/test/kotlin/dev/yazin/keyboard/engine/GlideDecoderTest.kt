@@ -81,6 +81,15 @@ class GlideDecoderTest {
 
     @Test fun aLowercaseWordBeatsItsCapitalisedTwin() = assertEquals("fox", top(stroke('f', 'o', 'x')))
 
+    @Test fun aFingerRestingOnTheLastKeyStillDecodes() {
+        // A thumb held on the last letter before lifting wobbles a few px; that must not read as length or corners.
+        val held = stroke('f', 'i', 'r', 's', 't').toMutableList()
+        val end = held.last()
+        val rnd = java.util.Random(1)
+        repeat(40) { held += GlidePoint(end.x + (rnd.nextFloat() - 0.5f) * 0.1f, end.y + (rnd.nextFloat() - 0.5f) * 0.1f, end.t + 8L * (it + 1)) }
+        assertEquals("first", top(held))
+    }
+
     @Test fun theLastLetterMustMatchTheEnd() = assertEquals("them", top(stroke('t', 'h', 'e', 'm')))
 
     @Test fun apostrophesAreNotNeeded() = assertEquals("don't", top(stroke('d', 'o', 'n', 't')))

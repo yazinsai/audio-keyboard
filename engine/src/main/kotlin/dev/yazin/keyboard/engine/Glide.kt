@@ -26,6 +26,8 @@ data class GlideParams(
     val length: Float = 1.0f,
     /** Resampling step. */
     val step: Float = 0.25f,
+    /** Moves shorter than this are finger jitter, dropped so a finger resting on a key adds no length or corners. */
+    val jitter: Float = 0.08f,
     val maxPoints: Int = 128,
     val maxCost: Float = 10f,
     /** Cap on one letter's cost, so one far letter is costly but not infinite. */
@@ -82,9 +84,15 @@ class GlideDecoder(
 
     /** Resamples the stroke into pitch units at an even spacing and finds its corners. False for a stroke that never moved. */
     private fun prepare(points: List<GlidePoint>): Boolean {
-        val n = points.size
-        val xs = FloatArray(n) { points[it].x / keys.pitchX }
-        val ys = FloatArray(n) { points[it].y / keys.pitchY }
+        val xs = FloatArray(points.size)
+        val ys = FloatArray(points.size)
+        var n = 0
+        for (p in points) {
+            val x = p.x / keys.pitchX
+            val y = p.y / keys.pitchY
+            if (n > 0 && hypot(x - xs[n - 1], y - ys[n - 1]) < glide.jitter) continue
+            xs[n] = x; ys[n] = y; n++
+        }
         var total = 0f
         for (i in 1 until n) total += hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
         if (total <= 0f) return false

@@ -88,6 +88,8 @@ Harness: the same file, `englishGlide` and `arabicGlide` (same `-Pharness` comma
 | tuned | EN | 90.5% | 97.6% | 1.1 | 3.0 | see below |
 | + case twins | EN | 91.3% | 98.6% | 1.1 | 3.0 | `fox` beats `Fox` (found on the emulator) |
 | tuned | AR | 80.8% | 96.3% | 2.5 | 7.3 | |
+| + jitter 0.08 | EN | 91.3% | 98.7% | 1.1 | 3.2 | drops moves under 0.08 pitch: a thumb resting on the last key before lifting made the lift decode empty |
+| + jitter 0.08 | AR | 80.5% | 96.1% | 2.5 | 7.1 | |
 
 ("Plan defaults" already include the per-stroke cost table below; without it EN p95 was 35–70 ms and AR 148 ms.)
 
