@@ -76,7 +76,7 @@ On the server side these requests took 218 and 250 ms. The rest is emulator netw
 
 - **Model:** llama-server at `http://mybox:11434/`, Qwen3.8-27B Q4, vision-capable, one slot.
 - **Settings:**
-  - `enable_thinking: false`
+  - `enable_thinking: false`, with `reasoning_effort: "low"` for models that only think (2026-12-25: `glimmer-1.5-30b` ignored the first and often ran out of tokens before answering; with both it answers in about 1 s)
   - a `response_format` JSON schema `{"text": string}`, which llama-server enforces with a grammar
 - **Live test** (`./gradlew :engine:test -Pllm`):
   - reply from screen context: 232 ms

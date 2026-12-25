@@ -136,8 +136,11 @@ class LlmClient(
         private const val RESPONSE_FORMAT = """{"type":"json_schema","json_schema":{"name":"field_text","strict":true,"schema":""" +
             """{"type":"object","properties":{"plan":{"type":"string"},"text":{"type":"string"}},"required":["plan","text"],"additionalProperties":false}}}"""
 
-        /** The request body after "model", "messages", "max_tokens" and "stream". */
-        private const val PARAMS = "\"chat_template_kwargs\":{\"enable_thinking\":false},\"response_format\":$RESPONSE_FORMAT"
+        /**
+         * The request body after "model", "messages", "max_tokens" and "stream". Models that can't stop thinking (Glimmer) ignore
+         * `enable_thinking` and spend all of max_tokens on it, so they are asked to think as little as they can.
+         */
+        private const val PARAMS = "\"chat_template_kwargs\":{\"enable_thinking\":false,\"reasoning_effort\":\"low\"},\"response_format\":$RESPONSE_FORMAT"
 
         /** Venice turns thinking off its own way and refuses `chat_template_kwargs`; its own system prompt would add to ours. */
         private const val VENICE_PARAMS =

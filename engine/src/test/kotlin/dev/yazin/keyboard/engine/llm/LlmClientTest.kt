@@ -61,6 +61,7 @@ class LlmClientTest {
         assertEquals(false, json["stream"])
         assertEquals(1024.0, json["max_tokens"])
         assertEquals(false, (json["chat_template_kwargs"] as Map<*, *>)["enable_thinking"])
+        assertEquals("low", (json["chat_template_kwargs"] as Map<*, *>)["reasoning_effort"])
         val messages = json["messages"] as List<*>
         assertEquals(mapOf("role" to "system", "content" to "SYS"), messages[0])
         assertEquals(mapOf("role" to "user", "content" to "USER مرحبا"), messages[1])
