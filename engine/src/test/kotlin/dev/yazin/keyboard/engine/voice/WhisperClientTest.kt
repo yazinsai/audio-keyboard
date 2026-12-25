@@ -305,18 +305,36 @@ class WhisperClientTest {
         }
     }
 
+    @Test fun veniceHintsArabicWhenArabicLayoutIsActiveWithoutDuplicateRetry() {
+        val arabicFirst = req.copy(language = "ar,en")
+        val english = setOf("hey", "good", "morning", "sounds")
+
+        // Active Arabic layout sends language=ar on the first try so short Gulf phrases aren't misread as English.
+        handler = { reply(it, 200, """{"text":"شلونك؟"}""") }
+        assertEquals(Outcome.Text("شلونك؟"), venice(english).transcribe(wav, arabicFirst))
+        assertEquals(1, requests.size)
+        assertTrue(requests.single().second.contains("name=\"language\"\r\n\r\nar\r\n"))
+
+        // If the reply is still Latin (e.g. a name) and prompt was already empty, don't repeat the same language=ar request.
+        requests.clear()
+        handler = { reply(it, 200, """{"text":"Oleksandr"}""") }
+        assertEquals(Outcome.Text("Oleksandr"), venice(english).transcribe(wav, arabicFirst))
+        assertEquals(1, requests.size)
+    }
+
     @Test fun veniceModelsAreItsPrivateSpeechModelsAndHealthChecksTheKey() {
         handler = { ex ->
             if (ex.requestURI.path.endsWith("rate_limits")) reply(ex, 200, """{"data":{"balances":{"USD":4.98}}}""")
             else reply(ex, 200, """{"data":[{"id":"nvidia/parakeet-tdt-0.6b-v3","type":"asr","model_spec":{"privacy":"private"}},
                 {"id":"elevenlabs/scribe-v2","type":"asr","model_spec":{"privacy":"anonymized"}},
-                {"id":"openai/whisper-large-v3","type":"asr","model_spec":{"privacy":"private"}}]}""")
+                {"id":"openai/whisper-large-v3","type":"asr","model_spec":{"privacy":"private"}},
+                {"id":"stt-xai-v1","type":"asr","model_spec":{"privacy":"private"}}]}""")
         }
-        assertEquals(listOf("nvidia/parakeet-tdt-0.6b-v3", "openai/whisper-large-v3"), venice().speechModels())
+        assertEquals(listOf("nvidia/parakeet-tdt-0.6b-v3", "openai/whisper-large-v3", "stt-xai-v1"), venice().speechModels())
         assertTrue(venice().health())
         assertEquals(listOf("GET /v1/models", "GET /v1/api_keys/rate_limits"), requests.map { it.first })
-        assertEquals(Outcome.Text("openai/whisper-large-v3"), venice().model("")) // the default, not the list's first
-        venice().preload("openai/whisper-large-v3")
+        assertEquals(Outcome.Text("stt-xai-v1"), venice().model("")) // the default, not the list's first
+        venice().preload("stt-xai-v1")
         assertEquals(2, requests.size)
     }
 }
