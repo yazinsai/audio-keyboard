@@ -201,4 +201,27 @@ Without a detected language or `avg_logprob`, the Speaches checks can't run. Wit
 
 - Gulf Arabic that Whisper translates into real English can't be caught on Venice: there are no scores to compare.
 - No word hints on Venice, and no `avg_logprob` phrase guard: the endpointer is the only defence against "you" and "شكرا للمشاهدة" on silence.
-- The speech model is fixed to `openai/whisper-large-v3`. Of Venice's other private speech models, `nvidia/parakeet-tdt-0.6b-v3` has no Arabic, and `fal-ai/wizper` translated مرحبا كيف حالك to "Hello, how are you?" (it is faster: 1.2–1.6 s against 1.5–2.9 s).
+- The speech model was originally fixed to `openai/whisper-large-v3`. Of Venice's other private speech models at the time, `nvidia/parakeet-tdt-0.6b-v3` had no Arabic, and `fal-ai/wizper` translated مرحبا كيف حالك to "Hello, how are you?" (it is faster: 1.2–1.6 s against 1.5–2.9 s).
+
+## Venice Arabic switch to `stt-xai-v1` (2026-12-25)
+
+Benchmarked on 5 real recordings from the owner (3 Gulf Arabic, 2 English) plus 5 ~1 s Gulf Arabic sub-clips and 8 short English replies, comparing Venice ASR models, Venice audio-capable chat models, and local Speaches (`deepdml/faster-whisper-large-v3-turbo-ct2`).
+
+### What was failing
+
+- **`openai/whisper-large-v3` (Venice):** with `language=en` (e.g. English-only subtype), it translated all 3 Arabic recordings into English ("Hello brother, how are you?…", "I don't know, I have no idea about it", "May Allah grant you a long life…"). In bilingual auto-detect (`en,ar`), it garbled Gulf Arabic ("مالا اخوي شلونك؟ اساك القواش اخبارك؟") and turned ~1 s Gulf clips into French, Turkish, Persian, or English hallucinations. Median latency on the 5.4 s greeting clip (5 runs): 2949 ms (2607–4477 ms).
+- **Other Venice candidates:** `fal-ai/wizper` translated all 3 Arabic clips to English. `elevenlabs/scribe-v2` (`anonymized`) wrote Kurdish on the greeting clip. `xiaomi-mimo-v2-6-flash` (`private`) garbled Gulf phrases. `gemini-3-flash-preview` (`anonymized`) was accurate on all 5 clips in 1880–3051 ms, while `gemini-3-5-flash-lite` misheard clip 4 and `gemini-3-8-flash` / `gemini-3-1-pro-preview` truncated Arabic clips under reasoning. None of the Gemini models are `private` on Venice.
+- **Local Speaches (`deepdml/faster-whisper-large-v3-turbo-ct2`):** garbled Gulf Arabic ("هل أخوي شلونك أساكع القوش أخبارك", "يجركم") and translated Arabic to English when `language=en` was sent.
+
+### Fix (`Backend.VENICE`, `WhisperClient`)
+
+- Switched `Backend.VENICE.voiceModel` from `openai/whisper-large-v3` to `stt-xai-v1` (`private`, $0.0000315/s vs $0.0001/s).
+- On Venice, when the active layout is Arabic (`ar` or `ar,en`), `WhisperClient` now sends `language=ar` on the first request and skips redundant retries when `language=ar` was already sent with no prompt.
+
+### Measured results (`stt-xai-v1`)
+
+- **5 real recordings:** 5/5 accurate in Gulf Arabic and English with no language hint, with `language=ar`, and even with `language=en` or an English `prompt` (never translated Arabic to English).
+- **Latency (5 runs on the 5.4 s Arabic greeting):** median 1416 ms (1225–2792 ms), roughly 2x faster than `openai/whisper-large-v3` (2949 ms).
+- **Short ~1 s Gulf Arabic clips:** 2/5 Arabic without a language hint (`Hello, how are you?`, `Onik`, `Control, that's wrong.`), 5/5 Arabic with `language=ar` (`هلا اخوي شلونك؟`, `شلونك؟`, `ساك القوه شخبار`, `إن شاء الله تمام.`, `لا مادري ما`).
+- **Short English replies:** 8/8 English without a language hint; with `language=ar`, full English sentences and 6/8 short English replies stayed English (`Okay` → `أوكي`, `Yes` → `يس`).
+- **Silence:** returns empty text (`""`) instead of hallucinations.

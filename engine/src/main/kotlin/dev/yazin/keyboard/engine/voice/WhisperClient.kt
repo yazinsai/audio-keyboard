@@ -46,9 +46,12 @@ class WhisperClient(
         // even with `ar` named; after Arabic text mostly English speech became a stock Arabic phrase (docs/voice.md). So
         // `prompt` carries context only when one language can be spoken, and never English context for Arabic.
         val req = if (languages.size > 1 || "ar" in languages && latin(given.prompt)) given.copy(prompt = "") else given
-        var (code, body) = send(wav, req, languages.singleOrNull())
+        // On Venice (`stt-xai-v1`), `language=ar` is a soft hint: it fixes short Gulf Arabic phrases without breaking
+        // English sentences, so send it whenever the Arabic layout is active (docs/voice.md).
+        val initial = if (venice && languages.first() == "ar") "ar" else languages.singleOrNull()
+        var (code, body) = send(wav, req, initial)
         val again = if (code in 200..299) readable { askAgain(body, languages) } else null
-        if (again != null) {
+        if (again != null && (again != initial || req.prompt.isNotBlank())) {
             val reply = send(wav, req.copy(prompt = ""), again)
             // Without scores, Venice's second reading is kept only when it is Arabic and not a stock phrase.
             if (!venice || reply.first in 200..299 && readable { arabicReply(reply.second) }) {
