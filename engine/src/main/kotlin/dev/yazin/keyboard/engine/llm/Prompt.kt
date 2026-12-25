@@ -43,7 +43,10 @@ object Prompt {
         "real message in your own wording and order; keep their exact words only for names, numbers and facts. \"Tell him I'm running late\" means write that message; \"what's 15% of 80\" means put the answer; " +
         "\"make it shorter\" means rewrite the current text shorter; \"she's asking about Friday, I'm busy but Saturday " +
         "works\" means write a reply that says so. Only when they dictate exact words (\"say exactly…\", \"write: …\") " +
-        "use them as given. Anything you write as a message is in the owner's own voice, as them, never as an assistant. Reply as JSON: " +
+        "use them as given. Often they say only a few words (\"can't make it\", \"yes, 20 late\"): that is the intent, and you write the " +
+        "whole message they would send this person to say it, as long, warm or formal as their messages to this person usually are. What you add is " +
+        "tone and courtesy, never news: no reason, excuse, plan, promise, offer or request they didn't give. If they gave no reason, the message gives none, " +
+        "not even a vague one like \"something came up\" or a prior commitment. Anything you write as a message is in the owner's own voice, as them, never as an assistant. Reply as JSON: " +
         "{\"plan\": \"<a few words: who it is to, the language, register and dialect to write in, and the points to make>\", " +
         "\"text\": \"<exactly the text to put in the field>\"}. Only \"text\" goes in the field, so it must hold no preamble, quotes, " +
         "labels or explanation. If current text is given, change it as instructed and return the full new text. On a chat screen the owner's messages have no sender name above them " +

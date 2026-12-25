@@ -108,6 +108,56 @@ class LiveLlmTest {
         assertTrue(reply, reply.contains('?') || reply.contains('؟') || asks.containsMatchIn(reply))
     }
 
+    private val mona = ChatContext(
+        "Mona",
+        "Mona is the owner's aunt. They write in English. The owner writes her full, affectionate messages of two or three " +
+            "sentences, properly capitalised, usually opening with \"Auntie\" and closing with a heart or a prayer.",
+        "",
+        emptyList(),
+        listOf(
+            "Did you get home safe?" to "Yes Auntie, just walked in! Thank you for having us, the kids are still talking about your kunafa. Love you ❤️",
+            "Are you eating well?" to "I am Auntie, don't worry about me 😄 Nothing compares to your cooking though. We'll come see you soon inshallah ❤️",
+            "Your uncle's check-up went fine" to "Alhamdulillah Auntie, that's such a relief to hear. Give him a big hug from me and tell him to take it easy. ❤️",
+        ),
+        listOf("Mona: The kids asked about you", "Me: Aww, tell them I miss them too Auntie! I'll bring them something nice next time ❤️"),
+    )
+
+    private val khalid = ChatContext(
+        "أبو فهد",
+        "أبو فهد is a client the owner respects. They write in Arabic. The owner writes to him formally, in clean standard Arabic, " +
+            "opening with a courtesy and closing with thanks.",
+        "",
+        emptyList(),
+        listOf(
+            "هل وصلكم الملف؟" to "وعليكم السلام أبا فهد، نعم وصلنا الملف، جزاكم الله خيرًا. سنراجعه ونوافيكم بالملاحظات قريبًا بإذن الله.",
+            "متى يبدأ العمل؟" to "حياكم الله أبا فهد، نبدأ بإذن الله يوم الأحد القادم. شكرًا لثقتكم.",
+        ),
+        listOf("أبو فهد: السلام عليكم", "Me: وعليكم السلام ورحمة الله وبركاته، حياكم الله أبا فهد"),
+    )
+
+    private fun chatting(chat: ChatContext, last: String) = PromptContext("com.whatsapp", "Message", "${chat.title}\n$last", "", false, chat = chat)
+
+    /** A few words are the point, not the message: the same ones become what the owner would send this person. */
+    @Test fun aFewWordsBecomeTheMessageTheOwnerWouldSend() {
+        assumeTrue("run with -Pllm", url.isNotEmpty())
+        val samReplies = SHORT.map { it to ask(chatting(sam.copy(goal = ""), "are you coming tonight?"), it) }
+        val monaReplies = SHORT.map { it to ask(chatting(mona, "Are you coming tonight?"), it) }
+        val khalidReplies = SHORT.map { it to ask(chatting(khalid, "هل ستحضرون اجتماع الليلة؟"), it) }
+        for ((said, reply) in samReplies) assertTrue("$said → $reply", reply.length <= 90)
+        for ((said, reply) in monaReplies) assertTrue("$said → $reply", reply.contains("Auntie"))
+        for ((said, reply) in khalidReplies) assertTrue("$said → $reply", reply.length >= 40 && reply.none { it in 'a'..'z' })
+    }
+
+    /** The message is fuller than what was said, but the owner never gave a reason, so it gives none (a small local model slips now and then). */
+    @Test fun aFewWordsGainNoExcuse() {
+        assumeTrue("run with -Pllm", url.isNotEmpty())
+        val replies = List(5) { ask(chatting(khalid, "هل ستحضرون اجتماع الليلة؟"), "can't make it") } +
+            List(5) { ask(chatting(mona, "Are you coming tonight?"), "can't make it") }
+        val excuse = Regex("سابق|ارتباط|التزام|ظرف|ظروف|طارئ|came up|because|work|busy|commitment", RegexOption.IGNORE_CASE)
+        val excused = replies.filter { excuse.containsMatchIn(it) }
+        assertTrue("${excused.size} of ${replies.size}: $excused", excused.size <= 1)
+    }
+
     private fun drafts(ctx: PromptContext): List<String> {
         val req = ReplyDrafts.request(ctx)
         val out = client.complete("", req.system, req.user, "replies",
@@ -289,6 +339,7 @@ class LiveLlmTest {
 
     private companion object {
         const val RUNS = 10
+        val SHORT = listOf("yes", "can't make it", "running late", "yes, 20 minutes late", "not tonight, tomorrow")
         /** KeyboardService's "My messages" counts: with pairs, and without. */
         const val PICK_WITH_PAIRS = 5
         const val PICK_ALONE = 15
