@@ -61,6 +61,15 @@
     <string name="pref_voice_model_auto">Automatic</string>
     <string name="pref_voice_model_auto_named">Automatic (%1$s)</string>
     <string name="pref_cat_dictation">Dictation</string>
+    <string name="pref_voice_on_phone">Transcribe on this phone</string>
+    <string name="voice_on_phone_off">Works offline and your voice never leaves the phone. Downloads 67 MB. Best when each sentence is all Arabic or all English.</string>
+    <string name="voice_on_phone_on">On. Works offline and your voice never leaves the phone. Turn off to delete the speech models (88 MB).</string>
+    <string name="voice_on_phone_downloading">Downloading speech models · %1$d%%</string>
+    <string name="voice_on_phone_failed">Couldn\'t download the speech models: %1$s. Tap to try again.</string>
+    <string name="voice_on_phone_missing">The speech models are missing. Turn this off and on to download them.</string>
+    <string name="pref_voice_phone_test">Test</string>
+    <string name="pref_voice_phone_test_summary">Transcribe a short English and Arabic clip</string>
+    <string name="pref_voice_hotwords_phone">Not available when transcribing on this phone</string>
     <string name="pref_voice_silence">Stop listening after silence</string>
     <string name="pref_voice_hotwords">Recognize your words</string>
     <string name="pref_voice_hotwords_summary">Send words from your personal dictionary with each clip, so names come out right</string>
@@ -85,7 +94,7 @@
     <string name="pref_about">About</string>
     <string name="pref_about_summary">Version %1$s · privacy and licenses</string>
     <string name="licenses_title">My Board %1$s</string>
-    <string name="licenses">My Board is open source under the MIT License: github.com/yazinsai/audio-keyboard\n\nPrivacy: My Board sends nothing to Google or to ad or analytics services. Words, clips, chats and your dictionary stay on this phone. Voice audio, ✦ requests and chat summaries go only to the AI service you choose: Venice AI\'s private models, or your own server. Audio is deleted from this phone once transcribed.\n\nWord lists: Leipzig Corpora Collection, CC BY 4.0, via HeliBoard\'s aosp-dictionaries.\n\nEmoji data: Unicode emoji-test.txt and CLDR emoji annotations (English, Arabic), © Unicode, Inc., Unicode License v3.\n\nIcons: Material Symbols and Material Icons by Google, Apache License 2.0.\n\nAndroidX libraries and the Kotlin standard library: Apache License 2.0.</string>
+    <string name="licenses">My Board is open source: github.com/yazinsai/audio-keyboard. Its own code is under the MIT License. This app includes TinyASR (github.com/dkaraush/tinyasr), so as a whole it is under the GNU General Public License, version 3 or later, with no warranty: gnu.org/licenses/gpl-3.0.html\n\nPrivacy: My Board sends nothing to Google or to ad or analytics services. Words, clips, chats and your dictionary stay on this phone. Voice audio, ✦ requests and chat summaries go only to the AI service you choose: Venice AI\'s private models, or your own server. With Transcribe on this phone, voice audio goes nowhere; turning it on downloads the speech models from huggingface.co. Audio is deleted from this phone once transcribed.\n\nWord lists: Leipzig Corpora Collection, CC BY 4.0, via HeliBoard\'s aosp-dictionaries.\n\nEmoji data: Unicode emoji-test.txt and CLDR emoji annotations (English, Arabic), © Unicode, Inc., Unicode License v3.\n\nIcons: Material Symbols and Material Icons by Google, Apache License 2.0.\n\nAndroidX libraries and the Kotlin standard library: Apache License 2.0.</string>
     <string name="setup_mic">3. Allow microphone</string>
     <string name="setup_mic_done">3. Microphone allowed ✓</string>
     <string name="voice_permission_settings">Allow the microphone in Settings → Permissions to dictate</string>

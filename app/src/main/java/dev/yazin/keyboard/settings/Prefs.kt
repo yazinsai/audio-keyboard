@@ -51,6 +51,10 @@ class Prefs(context: Context) {
     val voiceUrl: String get() = if (venice) Backend.VENICE.voiceUrl else sp.getString("voice_url", "")!!.trim()
     /** Empty means automatic: the server's first speech model (spec §7.2). */
     val voiceModel: String get() = if (venice) Backend.VENICE.voiceModel else sp.getString("voice_model", "")!!.trim()
+    /** Dictation is transcribed by [dev.yazin.keyboard.voice.TinyAsr] and its audio goes nowhere; ✦ still uses [backend]. */
+    var voiceOnPhone: Boolean
+        get() = sp.getBoolean("voice_on_phone", false)
+        set(value) = sp.edit().putBoolean("voice_on_phone", value).apply()
     val voiceSilenceMs: Int get() = sp.getString("voice_silence", "2000")!!.toInt()
     val voiceHotwords: Boolean get() = sp.getBoolean("voice_hotwords", true)
     val llmUrl: String get() = if (venice) Backend.VENICE.llmUrl else sp.getString("llm_url", "")!!.trim()

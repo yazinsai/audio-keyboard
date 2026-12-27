@@ -1,0 +1,8 @@
+# Android 15+ phones may use 16 KB pages.
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+# 32-bit phones on Android 10 and newer all have NEON, which tinyasr's 32-bit ARM code needs.
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "target-feature=+neon"]

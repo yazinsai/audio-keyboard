@@ -225,3 +225,33 @@ Benchmarked on 5 real recordings from the owner (3 Gulf Arabic, 2 English) plus 
 - **Short ~1 s Gulf Arabic clips:** 2/5 Arabic without a language hint (`Hello, how are you?`, `Onik`, `Control, that's wrong.`), 5/5 Arabic with `language=ar` (`هلا اخوي شلونك؟`, `شلونك؟`, `ساك القوه شخبار`, `إن شاء الله تمام.`, `لا مادري ما`).
 - **Short English replies:** 8/8 English without a language hint; with `language=ar`, full English sentences and 6/8 short English replies stayed English (`Okay` → `أوكي`, `Yes` → `يس`).
 - **Silence:** returns empty text (`""`) instead of hallucinations.
+
+## On this phone: TinyASR (2026-12-27)
+
+Settings → Voice typing → Transcribe on this phone. Off by default; ✦ keeps its AI service. `speech/` is a JNI library around the `tinyasr` crate (0.1.0), and `SpeechModels` downloads its int4 models from a pinned Hugging Face revision, checked by SHA-256.
+
+### Accuracy
+
+120 Emirati clips (the first of UBC-NLP/Casablanca's UAE test split, human transcripts; spelling normalized, but dialect spelling varies, so read the word errors as a comparison):
+
+| Engine | Word errors | Character errors |
+|---|---|---|
+| TinyASR, `ar-Gulf` (crate 0.1.0) | 42.3% | 13.4% |
+| Venice `stt-xai-v1`, `language=ar` | 45.0% | 15.5% |
+| Speaches, `deepdml/faster-whisper-large-v3-turbo-ct2`, `language=ar` | 58.7% | 24.5% |
+
+- **The owner's 5 recordings:** all right. On ~1 s cuts it is less sure: `ar-Gulf` got شلونك؟ where plain `ar` heard nothing, "Hey, good morning" gained "I'm Charlie", and "yeah" was missed.
+- **Dialect setting:** `ar` and `ar-Gulf` score the same on the 120 clips; `ar-Gulf` did better on the short ones.
+- **English:** 6.8% of words differed from Whisper turbo's reading on 49 pieces of the owner's memos. That is a disagreement, not an error rate.
+
+### Two languages
+
+There is one model per language, and neither says how sure it is. Each enabled language reads the chunk, and mostly only the right one returns words: both did on 4 of the 120 Arabic clips. `SpokenWord.text` keeps both when they follow each other, else the reading whose words fill more of the time, which chose right on 3 of those 4 and on "Yeah, that'll be all". `tinylid`, the makers' language detector, called 7 of the 120 English and would add 165 ms on the server.
+
+**Known limit:** English words inside an Arabic sentence come out in Arabic letters or are lost ("ما عندي my latest flight booking"). Venice hears those.
+
+### In the app (emulator, x86_64, airplane mode)
+
+- 5.4 s of speech: about 0.2 s with both languages. Not yet measured on a phone.
+- The models load when the mic is tapped and are freed after 60 s without dictation.
+- **Bug found:** on Android 16 `getEnabledInputMethodSubtypeList(null, …)` returned no languages, so only the active layout's was used and Arabic spoken on the English layout came back empty. `enabledSubtypes` now names the keyboard.

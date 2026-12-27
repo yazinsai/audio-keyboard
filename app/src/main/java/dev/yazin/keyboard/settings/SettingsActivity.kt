@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputMethodSubtype
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
@@ -39,6 +40,8 @@ import dev.yazin.keyboard.ime.KeyboardService
 import dev.yazin.keyboard.llm.LlmLogFile
 import dev.yazin.keyboard.style.StyleFile
 import dev.yazin.keyboard.style.PicksFile
+import dev.yazin.keyboard.voice.SpeechModels
+import dev.yazin.keyboard.voice.TinyAsr
 import java.net.URI
 import java.util.Locale
 
@@ -142,6 +145,21 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                         ?: getString(R.string.pref_voice_model_auto)
                 }
             }
+            findPreference<SwitchPreferenceCompat>("voice_on_phone")?.setOnPreferenceChangeListener { _, on ->
+                val app = requireContext().applicationContext
+                if (on == true) {
+                    SpeechModels.download(app) { Prefs(app).voiceOnPhone = true } // it turns on once the models are here
+                    showOnPhone()
+                    return@setOnPreferenceChangeListener false
+                }
+                SpeechModels.delete(app)
+                view?.post { showOnPhone() }
+                true
+            }
+            findPreference<Preference>("voice_phone_test")?.setOnPreferenceClickListener {
+                testOnPhone()
+                true
+            }
             findPreference<Preference>("voice_test")?.setOnPreferenceClickListener {
                 testConnection()
                 true
@@ -235,10 +253,40 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
             showStyleCount()
             showChatCount()
             // Back from the AI service screen, which may have changed what dictation can send.
+            showOnPhone()
+        }
+
+        override fun onPause() {
+            SpeechModels.listener = null
+            super.onPause()
+        }
+
+        /** The Voice typing screen for where dictation is transcribed, following a download of the speech models. */
+        private fun showOnPhone(error: String? = null) {
+            val switch = findPreference<SwitchPreferenceCompat>("voice_on_phone") ?: return
+            SpeechModels.listener = ::showOnPhone
+            val prefs = Prefs(requireContext())
+            val onPhone = prefs.voiceOnPhone
+            val progress = SpeechModels.progress
+            switch.isChecked = onPhone
+            switch.isEnabled = progress == null
+            switch.summary = when {
+                progress != null -> getString(R.string.voice_on_phone_downloading, progress)
+                error != null -> getString(R.string.voice_on_phone_failed, error)
+                !onPhone -> getString(R.string.voice_on_phone_off)
+                SpeechModels.ready(requireContext()) -> getString(R.string.voice_on_phone_on)
+                else -> getString(R.string.voice_on_phone_missing)
+            }
+            findPreference<Preference>("voice_phone_test")?.isVisible = onPhone
+            findPreference<Preference>("service_voice")?.isVisible = !onPhone
             findPreference<Preference>("voice_hotwords")?.let { p ->
-                val venice = Prefs(requireContext()).backend == Backend.VENICE
-                p.isEnabled = !venice
-                p.summary = getString(if (venice) R.string.pref_voice_hotwords_venice else R.string.pref_voice_hotwords_summary)
+                val venice = prefs.backend == Backend.VENICE
+                p.isEnabled = !venice && !onPhone
+                p.summary = getString(when {
+                    onPhone -> R.string.pref_voice_hotwords_phone
+                    venice -> R.string.pref_voice_hotwords_venice
+                    else -> R.string.pref_voice_hotwords_summary
+                })
             }
         }
 
@@ -465,12 +513,25 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
         }
 
         private fun testConnection() {
+            val prefs = Prefs(requireContext())
+            showReport(R.string.pref_voice_test) { clip -> connectionReport(prefs, clip) }
+        }
+
+        /** Both languages read each clip, as in dictation with both keyboards on. */
+        private fun testOnPhone() {
+            val app = requireContext().applicationContext
+            showReport(R.string.pref_voice_on_phone) { clip ->
+                TinyAsr.preload(app, "en,ar")
+                clipLines { lang -> TinyAsr.transcribe(app, clip("test-$lang.wav"), "en,ar") }.joinToString("\n")
+            }
+        }
+
+        private fun showReport(title: Int, report: (clip: (String) -> ByteArray) -> String) {
             val ctx = requireContext()
-            val prefs = Prefs(ctx)
-            val dialog = AlertDialog.Builder(ctx).setTitle(R.string.pref_voice_test).setMessage(R.string.voice_test_running)
+            val dialog = AlertDialog.Builder(ctx).setTitle(title).setMessage(R.string.voice_test_running)
                 .setPositiveButton(android.R.string.ok, null).show()
             Thread {
-                val report = connectionReport(prefs) { name -> ctx.assets.open("voice/$name").use { it.readBytes() } }
+                val report = report { name -> ctx.assets.open("voice/$name").use { it.readBytes() } }
                 activity?.runOnUiThread { if (dialog.isShowing) dialog.setMessage(report) }
             }.start()
         }
@@ -478,11 +539,14 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 }
 
 /** The enabled subtypes' names, e.g. "English, العربية"; null until the keyboard is enabled. */
-private fun enabledLanguages(context: Context): String? {
+private fun enabledLanguages(context: Context): String? = enabledSubtypes(context)
+    ?.joinToString(", ") { it.getDisplayName(context, context.packageName, context.applicationInfo) }
+
+/** This keyboard's enabled subtypes; null until it is enabled. It is named because asking for "the current one" gets none on Android 16. */
+fun enabledSubtypes(context: Context): List<InputMethodSubtype>? {
     val imm = context.getSystemService(InputMethodManager::class.java)
     val ime = imm.enabledInputMethodList.firstOrNull { it.id == imeId(context) } ?: return null
     return imm.getEnabledInputMethodSubtypeList(ime, true)
-        .joinToString(", ") { it.getDisplayName(context, context.packageName, context.applicationInfo) }
 }
 
 /** The id Android uses for this IME, e.g. "dev.yazin.keyboard/.ime.KeyboardService". */
@@ -492,6 +556,16 @@ fun imeId(context: Context): String = ComponentName(context, KeyboardService::cl
 fun languagesIntent(context: Context): Intent =
     Intent(Settings.ACTION_INPUT_METHOD_SUBTYPE_SETTINGS).putExtra(Settings.EXTRA_INPUT_METHOD_ID, imeId(context))
 
+/** What each bundled clip came back as, and how long it took. */
+private fun clipLines(transcribe: (String) -> Outcome): List<String> = listOf("en" to "English", "ar" to "Arabic").map { (lang, name) ->
+    val t0 = System.nanoTime()
+    when (val out = transcribe(lang)) {
+        is Outcome.Text -> "$name: “\u2068${out.text}\u2069” · ${(System.nanoTime() - t0) / 1_000_000} ms"
+        is Outcome.Retry -> "$name: failed (${out.reason})"
+        is Outcome.Failed -> "$name: ${out.message}"
+    }
+}
+
 /** Settings → Test connection (spec §7.4): /health (Venice: the key), /v1/models, then both bundled clips, with round-trip times. */
 private fun connectionReport(prefs: Prefs, clip: (String) -> ByteArray): String {
     val url = prefs.voiceUrl
@@ -500,7 +574,7 @@ private fun connectionReport(prefs: Prefs, clip: (String) -> ByteArray): String 
     val lines = ArrayList<String>()
     fun ms(t0: Long) = (System.nanoTime() - t0) / 1_000_000
     try {
-        var t0 = System.nanoTime()
+        val t0 = System.nanoTime()
         if (prefs.backend == Backend.VENICE) {
             (Venice.account(url, prefs.apiKey) as? Account.Failed)?.let { return it.message }
             lines += "Venice: OK · ${ms(t0)} ms"
@@ -516,14 +590,7 @@ private fun connectionReport(prefs: Prefs, clip: (String) -> ByteArray): String 
             else -> ""
         }
         client.preload(model)
-        for ((lang, name) in listOf("en" to "English", "ar" to "Arabic")) {
-            t0 = System.nanoTime()
-            lines += when (val out = client.transcribe(clip("test-$lang.wav"), TranscribeRequest(model, lang, "", null))) {
-                is Outcome.Text -> "$name: “\u2068${out.text}\u2069” · ${ms(t0)} ms"
-                is Outcome.Retry -> "$name: failed (${out.reason})"
-                is Outcome.Failed -> "$name: ${out.message}"
-            }
-        }
+        lines += clipLines { lang -> client.transcribe(clip("test-$lang.wav"), TranscribeRequest(model, lang, "", null)) }
     } catch (e: Exception) {
         lines += "Couldn't reach $url (${e.javaClass.simpleName})"
     }

@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -60,6 +61,7 @@ android {
 
     sourceSets["main"].assets.srcDir(rootProject.file("engine/build/dict"))
     sourceSets["main"].assets.srcDir(rootProject.file("engine/build/emoji"))
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("speech"))
     // Dictionaries are memory-mapped straight from the APK, so they must stay uncompressed.
     androidResources { noCompress += "dict" }
 }
@@ -77,7 +79,31 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-tasks.named("preBuild") { dependsOn(":engine:buildDicts", ":engine:buildEmoji") }
+// speech/ (Rust, dictation on the phone) for each kind of phone, and x86_64 for the emulator. Needs rustup and the NDK.
+val buildSpeech = tasks.register("buildSpeech")
+for ((abi, target, clang) in listOf(
+    Triple("arm64-v8a", "aarch64-linux-android", "aarch64-linux-android29-clang"),
+    Triple("armeabi-v7a", "armv7-linux-androideabi", "armv7a-linux-androideabi29-clang"),
+    Triple("x86_64", "x86_64-linux-android", "x86_64-linux-android29-clang"),
+)) {
+    val build = tasks.register<Exec>("buildSpeech-$abi") {
+        val crate = rootProject.file("speech")
+        val out = layout.buildDirectory.dir("speech/$abi").get().asFile
+        inputs.files(fileTree(crate) { exclude("target") })
+        outputs.dir(out)
+        workingDir = crate
+        val ndk = android.sdkDirectory.resolve("ndk").listFiles().orEmpty().maxByOrNull { it.name.substringBefore('.').toIntOrNull() ?: 0 }
+        val host = if (OperatingSystem.current().isMacOsX) "darwin-x86_64" else "linux-x86_64"
+        environment("CARGO_TARGET_${target.uppercase().replace('-', '_')}_LINKER", "$ndk/toolchains/llvm/prebuilt/$host/bin/$clang")
+        val cargo = File(System.getProperty("user.home"), ".cargo/bin/cargo").takeIf { it.exists() }?.path ?: "cargo"
+        commandLine(cargo, "build", "--release", "--locked", "--quiet", "--target", target)
+        doFirst { if (ndk == null) throw GradleException("Install the Android NDK: sdkmanager 'ndk;27.0.12077973'") }
+        doLast { crate.resolve("target/$target/release/libspeech.so").copyTo(out.resolve("libspeech.so"), overwrite = true) }
+    }
+    buildSpeech { dependsOn(build) }
+}
+
+tasks.named("preBuild") { dependsOn(":engine:buildDicts", ":engine:buildEmoji", buildSpeech) }
 
 tasks.withType<Test>().configureEach {
     // The accuracy harness is slow (it rebuilds dictionaries); run it with -Pharness.

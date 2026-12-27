@@ -89,6 +89,7 @@ import dev.yazin.keyboard.keyboard.TouchConfig
 import dev.yazin.keyboard.keyboard.TouchEvent
 import dev.yazin.keyboard.settings.Prefs
 import dev.yazin.keyboard.settings.SettingsActivity
+import dev.yazin.keyboard.settings.enabledSubtypes
 import dev.yazin.keyboard.voice.VoiceController
 import java.time.ZoneId
 import java.util.Locale
@@ -407,7 +408,7 @@ class KeyboardService : InputMethodService(), Editor.Host {
     private val voiceHost = object : VoiceController.Host {
         override fun target(): String? = voiceTarget
         override fun language(): String {
-            val enabled = getSystemService(InputMethodManager::class.java).getEnabledInputMethodSubtypeList(null, true).map(::langOf)
+            val enabled = enabledSubtypes(this@KeyboardService).orEmpty().map(::langOf)
             return (listOf(lang) + enabled).distinct().joinToString(",") { if (it == Lang.AR) "ar" else "en" }
         }
         // Incognito and password fields: their text isn't sent as context or kept on disk with the audio.

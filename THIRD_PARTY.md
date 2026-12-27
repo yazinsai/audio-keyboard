@@ -9,3 +9,8 @@
   (`common/annotations/{en,ar}.xml`, `common/annotationsDerived/{en,ar}.xml`), © Unicode, Inc., Unicode License v3.
   Fetched by `tools/fetch_emoji.sh` and built into `emoji.txt` and `emoji-words-{en,ar}.txt` by `:engine:buildEmoji`.
   https://www.unicode.org/license.txt · https://unicode.org/Public/emoji/15.1/ · https://github.com/unicode-org/cldr
+- **TinyASR** 0.1.0 (Telegram's on-device speech recognition), GPL-3.0-or-later: built from crates.io by `speech/` into
+  `libspeech.so`, which puts the built app under the same licence (`speech/LICENSE`). Its models (Arabic, and
+  English-Russian-Ukrainian) and Silero VAD (MIT) are downloaded by the app, not included in it.
+  https://github.com/dkaraush/tinyasr · https://huggingface.co/TelegramMessenger/TinyASR · https://github.com/snakers4/silero-vad
+- **jni** (Rust), MIT or Apache License 2.0. https://github.com/jni-rs/jni-rs

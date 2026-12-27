@@ -13,7 +13,7 @@
   <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white">
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-100%25-7F52FF?logo=kotlin&logoColor=white">
   <img alt="English and Arabic" src="https://img.shields.io/badge/English%20%2B%20العربية-✓-0B57D0">
-  <img alt="MIT License" src="https://img.shields.io/badge/License-MIT-blue">
+  <img alt="License: MIT code, GPL app" src="https://img.shields.io/badge/License-MIT_code%2C_GPL_app-blue">
 </p>
 
 ---
@@ -75,10 +75,14 @@ And it's private by design: nothing goes to Google, there's no analytics, and th
 
 My Board was built for one person who cared a lot about what leaves his phone. That shows.
 
-- **No Google, no analytics, no ads.** The only network calls are to the AI service you configure.
+- **No Google, no analytics, no ads.** The only network calls are to the AI service you configure, and one
+  model download if you turn on dictation on the phone.
 - **You pick the AI.** [Venice AI](https://venice.ai) (private models that don't keep what you send) or your own
   OpenAI-compatible servers (for example [Speaches](https://github.com/speaches-ai/speaches) and
   [llama.cpp's server](https://github.com/ggml-org/llama.cpp)) on your own network.
+- **Dictation can stay on the phone.** Settings → Voice typing → *Transcribe on this phone* uses
+  [TinyASR](https://github.com/dkaraush/tinyasr) offline, for English and Arabic. Turning it on downloads its models
+  (67 MB) from Hugging Face. ✦ still uses your AI service.
 - **Off until you turn it on.** Learning how you write, remembering chats, waiting replies and the debug log all start
   off. Turn them on in Settings → AI writing when you want them.
 - **On-device storage.** Learned words, messages, chat memory and clipboard stay on the phone in no-backup storage.
@@ -121,6 +125,7 @@ sideloaded keyboards.
 ```bash
 git clone https://github.com/yazinsai/audio-keyboard.git
 cd audio-keyboard
+# Needs rustup (https://rustup.rs) and the Android NDK (sdkmanager 'ndk;27.0.12077973') for speech/.
 tools/fetch_wordlists.sh && tools/fetch_emoji.sh      # dictionaries and emoji data (checked by SHA-256)
 echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties   # your Android SDK
 ./gradlew :app:installDebug                            # or :app:assembleRelease
@@ -171,7 +176,8 @@ Issues and pull requests are welcome. A few ground rules:
 
 ## 📄 License
 
-[MIT](LICENSE). Word lists (Leipzig Corpora, CC BY 4.0), Unicode emoji data and Material Symbols are under their own
+My Board's own code is [MIT](LICENSE). `speech/` builds in [TinyASR](https://github.com/dkaraush/tinyasr), so the built app
+as a whole is under the [GPL, version 3 or later](speech/LICENSE). Word lists (Leipzig Corpora, CC BY 4.0), Unicode emoji data and Material Symbols are under their own
 licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 My Board is an independent project and isn't affiliated with Google. Gboard is a trademark of Google LLC.

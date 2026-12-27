@@ -63,6 +63,10 @@
 
     <PreferenceScreen app:icon="@drawable/ic_pref_voice" app:key="screen_voice"
         app:title="@string/pref_screen_voice">
+        <SwitchPreferenceCompat app:defaultValue="false" app:iconSpaceReserved="false"
+            app:key="voice_on_phone" app:title="@string/pref_voice_on_phone" />
+        <Preference app:iconSpaceReserved="false" app:key="voice_phone_test" app:persistent="false"
+            app:summary="@string/pref_voice_phone_test_summary" app:title="@string/pref_voice_phone_test" />
         <Preference app:iconSpaceReserved="false" app:key="service_voice" app:persistent="false"
             app:title="@string/pref_screen_service" />
         <PreferenceCategory app:iconSpaceReserved="false" app:title="@string/pref_cat_dictation">

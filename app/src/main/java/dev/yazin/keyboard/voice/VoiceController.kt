@@ -38,7 +38,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Dictation glue (spec §7): mic → endpointer → durable queue → Whisper → the field, steered by [VoiceSession].
+ * Dictation glue (spec §7): mic → endpointer → durable queue → Whisper or [TinyAsr] → the field, steered by [VoiceSession].
  * Main thread unless noted.
  */
 class VoiceController(private val context: Context, private val host: Host) : VoiceSession.Effects, ChunkQueue.Listener {
@@ -208,7 +208,7 @@ class VoiceController(private val context: Context, private val host: Host) : Vo
         dictation = d
         promptId = if (prompt) d.id.also { promptIds += it } else null
         audio.requestAudioFocus(focusRequest)
-        preload()
+        preload(d.language)
         return true
     }
 
@@ -379,15 +379,19 @@ class VoiceController(private val context: Context, private val host: Host) : Vo
     }
 
     private fun transcribe(wav: ByteArray, chunk: ChunkInfo): Outcome { // queue thread
+        val t0 = SystemClock.elapsedRealtime()
+        val out = if (prefs.voiceOnPhone) TinyAsr.transcribe(context, wav, chunk.language) else request(wav, chunk)
+        if (BuildConfig.DEBUG) Log.d(TAG, "${chunk.id} ${Wav.durationMs(wav)} ms audio → ${out.javaClass.simpleName} in ${SystemClock.elapsedRealtime() - t0} ms")
+        return out
+    }
+
+    private fun request(wav: ByteArray, chunk: ChunkInfo): Outcome {
         val client = prefs.whisper(host::englishWord)
         val model = when (val m = model(client)) {
             is Outcome.Text -> m.text
             else -> return m // an outage waits; a settings mistake shows Retry / Discard
         }
-        val t0 = SystemClock.elapsedRealtime()
-        val out = client.transcribe(wav, TranscribeRequest(model, chunk.language, chunk.prompt, host.hotwords(chunk.language)))
-        if (BuildConfig.DEBUG) Log.d(TAG, "${chunk.id} ${Wav.durationMs(wav)} ms audio → ${out.javaClass.simpleName} in ${SystemClock.elapsedRealtime() - t0} ms")
-        return out
+        return client.transcribe(wav, TranscribeRequest(model, chunk.language, chunk.prompt, host.hotwords(chunk.language)))
     }
 
     /** The model ([Outcome.Text]) from settings or the server (spec §7.2), the automatic one remembered per URL. */
@@ -399,8 +403,9 @@ class VoiceController(private val context: Context, private val host: Host) : Vo
     }
 
     /** Spec §7.2 cold model: load it while the user is still talking. */
-    private fun preload() {
+    private fun preload(languages: String) {
         Thread({
+            if (prefs.voiceOnPhone) return@Thread TinyAsr.preload(context, languages)
             val c = prefs.whisper()
             (model(c) as? Outcome.Text)?.let { c.preload(it.text) }
         }, "voice-preload").start()

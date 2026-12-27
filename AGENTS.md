@@ -13,6 +13,8 @@ echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
 ./gradlew :app:assembleDebug
 ```
 
+`speech/` (Rust) is built by Gradle: it needs rustup, which installs the pinned toolchain itself, and any NDK in the SDK.
+
 In a fresh worktree, `.ultimate/worktree-setup.sh` links them from the main checkout instead.
 
 ## Releasing
