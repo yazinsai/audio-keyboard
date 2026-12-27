@@ -15,8 +15,8 @@ android {
         applicationId = "dev.yazin.keyboard"
         minSdk = 29
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
     }
 
     // Release signing comes from keystore.properties (git-ignored: storeFile, storePassword, keyAlias, keyPassword)
