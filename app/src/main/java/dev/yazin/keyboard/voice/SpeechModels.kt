@@ -62,7 +62,7 @@ object SpeechModels {
                 null
             } catch (_: UnknownHostException) {
                 "no internet connection"
-            } catch (e: IOException) {
+            } catch (e: Exception) {
                 e.message ?: e.javaClass.simpleName
             }
             main.post {
@@ -82,6 +82,7 @@ object SpeechModels {
         try {
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
+            c.setRequestProperty("Accept-Encoding", "identity") // or Android may unpack the .gz itself, and its hash is gone
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
             val sha = MessageDigest.getInstance("SHA-256")
             val raw = Counted(c.inputStream, sha, onRead)

@@ -3,6 +3,7 @@ package dev.yazin.keyboard.voice
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import dev.yazin.keyboard.engine.voice.Outcome
 import dev.yazin.keyboard.engine.voice.SpokenWord
 import dev.yazin.keyboard.engine.voice.Wav
@@ -16,7 +17,8 @@ object TinyAsr {
     /** Language → native handle. */
     private val loaded = HashMap<String, Long>()
     private val main = Handler(Looper.getMainLooper())
-    private val idle = Runnable { Thread(::release, "speech-release").start() }
+    private val idle = Runnable { Thread({ release() }, "speech-release").start() }
+    private var lastUsed = 0L
 
     /** [languages] as in a chunk: "ar", "en" or "ar,en". Every one is read, and [SpokenWord.text] settles them. */
     @Synchronized
@@ -42,25 +44,28 @@ object TinyAsr {
         releaseLater()
     }
 
-    /** Frees the models' memory, about 90 MB. */
+    /** Frees the models' memory, about 90 MB; when only [ifIdle], not if they were used while this waited its turn. */
     @Synchronized
-    fun release() {
+    fun release(ifIdle: Boolean = true) {
+        if (ifIdle && SystemClock.elapsedRealtime() - lastUsed < IDLE_MS) return
         loaded.values.forEach(::free)
         loaded.clear()
     }
 
     private fun model(context: Context, language: String): Long = loaded.getOrPut(language) {
         if (!SpeechModels.ready(context)) throw IOException("Speech models missing: turn Transcribe on this phone off and on")
+        try {
+            System.loadLibrary("speech") // does nothing once loaded
+        } catch (_: UnsatisfiedLinkError) {
+            throw IOException("not available on this kind of phone")
+        }
         load(SpeechModels.file(context, language).path, SpeechModels.vad(context).path, THREADS)
     }
 
     private fun releaseLater() {
+        lastUsed = SystemClock.elapsedRealtime()
         main.removeCallbacks(idle)
         main.postDelayed(idle, IDLE_MS)
-    }
-
-    init {
-        System.loadLibrary("speech")
     }
 
     @JvmStatic private external fun load(asr: String, vad: String, threads: Int): Long

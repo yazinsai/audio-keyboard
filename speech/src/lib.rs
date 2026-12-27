@@ -3,44 +3,46 @@
 use jni::JNIEnv;
 use jni::objects::{JClass, JShortArray, JString};
 use jni::sys::{jint, jlong, jstring};
+use std::error::Error;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::null_mut;
 use tinyasr::{DEFAULT_BEAM, Files, Models, Transcription};
 
-fn fail(env: &mut JNIEnv, message: &str) {
-    let _ = env.throw_new("java/io/IOException", message);
+/// Runs `body`; an error or a panic becomes an IOException, since a panic that left Rust would kill the keyboard.
+fn or_throw<T>(env: &mut JNIEnv, failed: T, body: impl FnOnce(&mut JNIEnv) -> Result<T, Box<dyn Error>>) -> T {
+    let message = match catch_unwind(AssertUnwindSafe(|| body(env))) {
+        Ok(Ok(value)) => return value,
+        Ok(Err(e)) => e.to_string(),
+        Err(_) => "speech engine error".to_string(),
+    };
+    if !env.exception_check().unwrap_or(true) {
+        let _ = env.throw_new("java/io/IOException", message);
+    }
+    failed
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_yazin_keyboard_voice_TinyAsr_load(mut env: JNIEnv, _: JClass, asr: JString, vad: JString, threads: jint) -> jlong {
-    let (Ok(asr), Ok(vad)) = (env.get_string(&asr).map(String::from), env.get_string(&vad).map(String::from)) else { return 0 };
-    let (Ok(asr), Ok(vad)) = (std::fs::read(asr), std::fs::read(vad)) else {
-        fail(&mut env, "speech model missing");
-        return 0;
-    };
-    match Models::load(Files { asr: &asr, vad: &vad }) {
-        Ok(mut models) => {
-            models.set_threads(threads as usize);
-            Box::into_raw(Box::new(models)) as jlong
-        }
-        Err(e) => {
-            fail(&mut env, e);
-            0
-        }
-    }
+    or_throw(&mut env, 0, |env| {
+        let asr = std::fs::read(String::from(env.get_string(&asr)?))?;
+        let vad = std::fs::read(String::from(env.get_string(&vad)?))?;
+        let mut models = Models::load(Files { asr: &asr, vad: &vad })?;
+        models.set_threads(threads as usize);
+        Ok(Box::into_raw(Box::new(models)) as jlong)
+    })
 }
 
 /// The words heard, one per line: start and end in seconds, then the text, separated by tabs.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_yazin_keyboard_voice_TinyAsr_transcribe(mut env: JNIEnv, _: JClass, handle: jlong, lang: JString, pcm: JShortArray) -> jstring {
-    let Ok(lang) = env.get_string(&lang).map(String::from) else { return null_mut() };
-    let mut samples = vec![0i16; env.get_array_length(&pcm).unwrap_or(0) as usize];
-    if env.get_short_array_region(&pcm, 0, &mut samples).is_err() {
-        return null_mut();
-    }
-    // Safe: Kotlin passes only handles from `load`, and never one it has freed.
-    let models = unsafe { &*(handle as *const Models) };
-    let lines = words(models, &lang, &samples);
-    env.new_string(lines).map_or(null_mut(), |s| s.into_raw())
+    or_throw(&mut env, null_mut(), |env| {
+        let lang = String::from(env.get_string(&lang)?);
+        let mut samples = vec![0i16; env.get_array_length(&pcm)? as usize];
+        env.get_short_array_region(&pcm, 0, &mut samples)?;
+        // Safe: Kotlin passes only handles from `load`, and never one it has freed.
+        let models = unsafe { &*(handle as *const Models) };
+        Ok(env.new_string(words(models, &lang, &samples))?.into_raw())
+    })
 }
 
 #[unsafe(no_mangle)]

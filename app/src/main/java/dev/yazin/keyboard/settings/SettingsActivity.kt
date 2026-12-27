@@ -149,12 +149,13 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 val app = requireContext().applicationContext
                 if (on == true) {
                     SpeechModels.download(app) { Prefs(app).voiceOnPhone = true } // it turns on once the models are here
-                    showOnPhone()
-                    return@setOnPreferenceChangeListener false
+                } else {
+                    Prefs(app).voiceOnPhone = false
+                    SpeechModels.delete(app)
+                    Thread { TinyAsr.release(ifIdle = false) }.start()
                 }
-                SpeechModels.delete(app)
-                view?.post { showOnPhone() }
-                true
+                showOnPhone()
+                false // saved above
             }
             findPreference<Preference>("voice_phone_test")?.setOnPreferenceClickListener {
                 testOnPhone()
